@@ -1,0 +1,50 @@
+# All paths are relative to this file's directory unless absolute.
+# Values support ${ENV_VAR:-default} substitution.
+project:
+  year: 2023
+  months: [1, 2]          # laptop mode: start with 2 months, then widen to 1..12
+
+paths:
+  raw: ${TAXI_RAW_DIR:-data/raw}
+  lakehouse: ${TAXI_LAKEHOUSE_DIR:-lakehouse}
+
+sources:
+  trip_file: "yellow_tripdata_{year}-{month:02d}.parquet"
+  zone_file: "taxi_zone_lookup.csv"
+
+spark:
+  app_name: nyc-taxi-lakehouse
+  master: ${SPARK_MASTER:-local[*]}
+  driver_memory: ${SPARK_DRIVER_MEMORY:-2g}     # in local mode the driver IS the executor
+  executor_memory: ${SPARK_EXECUTOR_MEMORY:-2g} # used only on a real cluster
+  shuffle_partitions: 16
+  packages:
+    - org.postgresql:postgresql:42.7.4
+  conf:
+    spark.sql.adaptive.enabled: "true"
+    spark.sql.adaptive.coalescePartitions.enabled: "true"
+    spark.sql.adaptive.skewJoin.enabled: "true"
+    spark.sql.files.maxPartitionBytes: "64m"
+    spark.sql.session.timeZone: "UTC"
+    spark.ui.showConsoleProgress: "false"
+    spark.databricks.delta.schema.autoMerge.enabled: "false"
+
+quality:
+  max_rejection_rate: ${DQ_MAX_REJECTION_RATE:-0.05}
+  min_duration_min: 1
+  max_duration_min: 360
+  max_distance_miles: 200
+  min_passengers: 1
+  max_passengers: 8
+
+postgres:
+  url: ${PG_JDBC_URL:-jdbc:postgresql://localhost:5432/taxi}
+  host: ${PG_HOST:-localhost}
+  port: ${PG_PORT:-5432}
+  database: ${PG_DATABASE:-taxi}
+  user: ${PG_USER:-taxi}
+  password: ${PG_PASSWORD:-taxi}
+  schema: analytics
+  batch_size: 10000
+  num_partitions: 4
+  load_fact: true
