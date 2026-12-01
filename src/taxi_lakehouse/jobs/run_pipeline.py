@@ -51,7 +51,7 @@ def _gold(spark: SparkSession, cfg: Config, months: Months) -> Any:
 def _load(spark: SparkSession, cfg: Config, months: Months) -> Any:
     from taxi_lakehouse.load import postgres
 
-    return postgres.run(spark, cfg)
+    return postgres.run(spark, cfg, months)
 
 
 LAYERS: dict[str, Callable[[SparkSession, Config, Months], Any]] = {
