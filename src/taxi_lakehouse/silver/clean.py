@@ -9,7 +9,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from taxi_lakehouse.config import Config
-from taxi_lakehouse.delta_utils import overwrite_partition
+from taxi_lakehouse.delta_utils import merge_upsert, overwrite_partition
 from taxi_lakehouse.logging_utils import get_logger, timed
 from taxi_lakehouse.silver import quality
 
@@ -92,11 +92,9 @@ def process_month(spark: SparkSession, cfg: Config, year: int, month: int, ids: 
 
 
 def write_valid(spark: SparkSession, cfg: Config, valid: DataFrame, year: int, month: int) -> dict[str, int]:
-    from taxi_lakehouse.spark_session import last_commit_metrics
-
-    path = cfg.table("silver", "trips")
-    overwrite_partition(valid, path, year, month)
-    return {"rows_written": int(last_commit_metrics(spark, path).get("numOutputRows", 0))}
+    """MERGE on the dedup key: re-running or re-delivering a month never duplicates silver rows."""
+    m = merge_upsert(valid, cfg.table("silver", "trips"), DEDUP_KEY, year, month)
+    return {"rows_written": m["rows_source"], "rows_inserted": m["rows_inserted"], "rows_updated": m["rows_updated"]}
 
 
 def write_dq_summary(spark: SparkSession, cfg: Config, year: int, month: int, stats: dict) -> None:
@@ -105,7 +103,7 @@ def write_dq_summary(spark: SparkSession, cfg: Config, year: int, month: int, st
     with open(quality.report_path(cfg, year, month), "w") as fh:
         json.dump(record, fh, indent=2)
     df = spark.createDataFrame([record]).withColumn("computed_at", F.current_timestamp())
-    overwrite_partition(df, cfg.table("silver", "dq_summary"), year, month)
+    overwrite_partition(df, cfg.table("silver", "dq_summary"), year, month, merge_schema=True)
 
 
 def run(spark: SparkSession, cfg: Config, months: list[tuple[int, int]]) -> dict[str, dict]:

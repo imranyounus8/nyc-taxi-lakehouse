@@ -6,10 +6,9 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from taxi_lakehouse.config import Config
-from taxi_lakehouse.delta_utils import overwrite_partition
+from taxi_lakehouse.delta_utils import merge_upsert
 from taxi_lakehouse.logging_utils import get_logger, timed
 from taxi_lakehouse.silver.clean import DEDUP_KEY
-from taxi_lakehouse.spark_session import last_commit_metrics
 
 log = get_logger("gold.facts")
 
@@ -67,6 +66,7 @@ def run(spark: SparkSession, cfg: Config, months: list[tuple[int, int]]) -> dict
                 .load(cfg.table("silver", "trips"))
                 .where((F.col("year") == year) & (F.col("month") == month))
             )
-            overwrite_partition(build_fact(silver), path, year, month)
-            out[f"{year}-{month:02d}"] = res["rows"] = int(last_commit_metrics(spark, path).get("numOutputRows", 0))
+            m = merge_upsert(build_fact(silver), path, ["trip_id"], year, month)
+            res.update(m)
+            out[f"{year}-{month:02d}"] = m["rows_source"]
     return out
