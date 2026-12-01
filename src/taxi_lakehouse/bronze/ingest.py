@@ -9,7 +9,6 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import (
     DoubleType,
     IntegerType,
-    LongType,
     StringType,
     StructField,
     StructType,
@@ -24,35 +23,39 @@ log = get_logger("bronze")
 
 # Canonical schema. Monthly files drift (e.g. Feb-2023 ships int32 IDs, int64 passenger_count and
 # `Airport_fee`; Jan-2023 ships doubles and `airport_fee`), so every file is cast to this.
-TRIP_SCHEMA = StructType([
-    StructField("VendorID", IntegerType()),
-    StructField("tpep_pickup_datetime", TimestampType()),
-    StructField("tpep_dropoff_datetime", TimestampType()),
-    StructField("passenger_count", IntegerType()),
-    StructField("trip_distance", DoubleType()),
-    StructField("RatecodeID", IntegerType()),
-    StructField("store_and_fwd_flag", StringType()),
-    StructField("PULocationID", IntegerType()),
-    StructField("DOLocationID", IntegerType()),
-    StructField("payment_type", IntegerType()),
-    StructField("fare_amount", DoubleType()),
-    StructField("extra", DoubleType()),
-    StructField("mta_tax", DoubleType()),
-    StructField("tip_amount", DoubleType()),
-    StructField("tolls_amount", DoubleType()),
-    StructField("improvement_surcharge", DoubleType()),
-    StructField("total_amount", DoubleType()),
-    StructField("congestion_surcharge", DoubleType()),
-    StructField("airport_fee", DoubleType()),
-])
+TRIP_SCHEMA = StructType(
+    [
+        StructField("VendorID", IntegerType()),
+        StructField("tpep_pickup_datetime", TimestampType()),
+        StructField("tpep_dropoff_datetime", TimestampType()),
+        StructField("passenger_count", IntegerType()),
+        StructField("trip_distance", DoubleType()),
+        StructField("RatecodeID", IntegerType()),
+        StructField("store_and_fwd_flag", StringType()),
+        StructField("PULocationID", IntegerType()),
+        StructField("DOLocationID", IntegerType()),
+        StructField("payment_type", IntegerType()),
+        StructField("fare_amount", DoubleType()),
+        StructField("extra", DoubleType()),
+        StructField("mta_tax", DoubleType()),
+        StructField("tip_amount", DoubleType()),
+        StructField("tolls_amount", DoubleType()),
+        StructField("improvement_surcharge", DoubleType()),
+        StructField("total_amount", DoubleType()),
+        StructField("congestion_surcharge", DoubleType()),
+        StructField("airport_fee", DoubleType()),
+    ]
+)
 METADATA_COLUMNS = ["_source_file", "_ingested_at", "_batch_id"]
 PARTITION_COLUMNS = ["year", "month"]
-ZONE_SCHEMA = StructType([
-    StructField("LocationID", IntegerType(), False),
-    StructField("Borough", StringType()),
-    StructField("Zone", StringType()),
-    StructField("service_zone", StringType()),
-])
+ZONE_SCHEMA = StructType(
+    [
+        StructField("LocationID", IntegerType(), False),
+        StructField("Borough", StringType()),
+        StructField("Zone", StringType()),
+        StructField("service_zone", StringType()),
+    ]
+)
 
 
 def normalize_schema(df: DataFrame, schema: StructType = TRIP_SCHEMA) -> DataFrame:
@@ -109,9 +112,7 @@ def ingest_zones(spark: SparkSession, cfg: Config) -> int:
     target = cfg.table("bronze", "zones")
     with timed(log, "bronze.zones", file=cfg.zone_path.name) as res:
         df = spark.read.csv(str(cfg.zone_path), header=True, schema=ZONE_SCHEMA)
-        df = df.withColumn("_source_file", F.lit(cfg.zone_path.name)).withColumn(
-            "_ingested_at", F.current_timestamp()
-        )
+        df = df.withColumn("_source_file", F.lit(cfg.zone_path.name)).withColumn("_ingested_at", F.current_timestamp())
         df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").save(target)
         res["rows"] = int(last_commit_metrics(spark, target).get("numOutputRows", 0))
     return res["rows"]

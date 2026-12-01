@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
 from delta import configure_spark_with_delta_pip
 from delta.tables import DeltaTable
 from pyspark.sql import SparkSession
@@ -10,6 +13,8 @@ from taxi_lakehouse.config import Config
 
 
 def build_spark(cfg: Config, app_suffix: str = "", extra_conf: dict[str, str] | None = None) -> SparkSession:
+    # Python workers must use the driver's interpreter (avoids PYTHON_VERSION_MISMATCH).
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
     builder = (
         SparkSession.builder.appName(f"{cfg.spark.app_name}{'-' + app_suffix if app_suffix else ''}")
         .master(cfg.spark.master)

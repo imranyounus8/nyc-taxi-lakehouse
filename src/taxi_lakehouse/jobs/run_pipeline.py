@@ -1,7 +1,7 @@
 """Pipeline CLI.
 
-    python -m taxi_lakehouse.jobs.run_pipeline --layer all --months 2023-01,2023-02
-    python -m taxi_lakehouse.jobs.run_pipeline --layer silver --months 2023-03
+python -m taxi_lakehouse.jobs.run_pipeline --layer all --months 2023-01,2023-02
+python -m taxi_lakehouse.jobs.run_pipeline --layer silver --months 2023-03
 """
 
 from __future__ import annotations

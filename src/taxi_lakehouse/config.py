@@ -116,12 +116,20 @@ def load_config(path: str | Path | None = None) -> Config:
             packages=list(sp.get("packages") or []),
             conf={k: str(v) for k, v in (sp.get("conf") or {}).items()},
         ),
-        quality=QualityConfig(**{k: float(v) for k, v in q.items()} | {
-            "min_passengers": int(q["min_passengers"]), "max_passengers": int(q["max_passengers"])}),
+        quality=QualityConfig(
+            **{k: float(v) for k, v in q.items()}
+            | {"min_passengers": int(q["min_passengers"]), "max_passengers": int(q["max_passengers"])}
+        ),
         postgres=PostgresConfig(
-            url=pg["url"], host=pg["host"], port=int(pg["port"]), database=pg["database"],
-            user=pg["user"], password=pg["password"], schema=pg["schema"],
-            batch_size=int(pg["batch_size"]), num_partitions=int(pg["num_partitions"]),
+            url=pg["url"],
+            host=pg["host"],
+            port=int(pg["port"]),
+            database=pg["database"],
+            user=pg["user"],
+            password=pg["password"],
+            schema=pg["schema"],
+            batch_size=int(pg["batch_size"]),
+            num_partitions=int(pg["num_partitions"]),
             load_fact=str(pg["load_fact"]).lower() == "true",
         ),
     )
